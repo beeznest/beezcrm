@@ -80,6 +80,7 @@ CrmProposalId=Proposal id
 CrmActivity=Activity
 CrmCall=Call
 CrmMeeting=Meeting
+CrmLinkedIn=LinkedIn
 CrmTask=Task
 CrmEmail=E-mail
 CrmDone=Done

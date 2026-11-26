@@ -422,7 +422,7 @@ function crmLogViewLink(int $logId): string
  */
 function crmSchemaCurrent(): int
 {
-	return 8;
+	return 9;
 }
 
 /**
@@ -444,6 +444,7 @@ function crmSchemaSteps(): array
 		6 => array('label' => 'Notes as agenda events: column fk_action of the notes, events for the existing notes', 'run' => 'crmSchemaStep6'),
 		7 => array('label' => 'Internal reference of a deal: column ref_internal', 'run' => 'crmSchemaStep7'),
 		8 => array('label' => 'Files attached to the e-mails of the editor: table crm_mail_file', 'run' => 'crmSchemaStep8'),
+		9 => array('label' => 'Agenda type "LinkedIn" (AC_LINKEDIN) for the next steps', 'run' => 'crmSchemaStep9'),
 	);
 }
 
@@ -655,6 +656,45 @@ function crmInternalRefSupported(DoliDB $db): bool
 		$column = ($resql && $db->fetch_object($resql)) ? true : false;
 	}
 	return $column && crmSchemaInstalled() >= 7;
+}
+
+/**
+ * Add the agenda type "LinkedIn" (code AC_LINKEDIN) that the next step kind "linkedin" uses. Does nothing when a row with that code
+ * exists, and does not turn it back on if an administrator switched it off. The id is the module number: it cannot collide with a
+ * core id (below 100) and is the same on every installation.
+ */
+function crmEnsureLinkedInType(DoliDB $db): bool
+{
+	$prefix = $db->prefix();
+	$resql = $db->query('SELECT id FROM '.$prefix."c_actioncomm WHERE code = 'AC_LINKEDIN'");
+	if (!$resql) {
+		return false;
+	}
+	if ($db->num_rows($resql) > 0) {
+		return true;
+	}
+	$id = 104801;
+	$taken = $db->query('SELECT id FROM '.$prefix.'c_actioncomm WHERE id = '.$id);
+	if ($taken && $db->num_rows($taken) > 0) {
+		$resMax = $db->query('SELECT MAX(id) as mx FROM '.$prefix.'c_actioncomm');
+		$obj = $resMax ? $db->fetch_object($resMax) : null;
+		$id = max(104802, $obj ? ((int) $obj->mx) + 1 : 104802);
+	}
+	$sql = 'INSERT INTO '.$prefix.'c_actioncomm (id, code, type, libelle, module, active, position, picto)';
+	$sql .= " VALUES (".$id.", 'AC_LINKEDIN', 'user', 'LinkedIn', NULL, 1, 6, 'fa-linkedin')";
+	if (!$db->query($sql)) {
+		dol_syslog('CRM: could not add the agenda type AC_LINKEDIN: '.$db->lasterror(), LOG_ERR);
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Schema version 9 (from v1.3.0): the agenda type "LinkedIn" for the next step kind of the same name. Safe to run twice.
+ */
+function crmSchemaStep9(DoliDB $db): bool
+{
+	return crmEnsureLinkedInType($db);
 }
 
 /**
@@ -1384,7 +1424,7 @@ function crmDeleteItem(DoliDB $db, string $kind, int $id): string
 function crmAccountTimelineRows(array $rows, bool $withDeal = true): string
 {
 	global $db, $langs;
-	$kinds = array('AC_TEL' => 'CrmCall', 'AC_RDV' => 'CrmMeeting', 'AC_OTH' => 'CrmTask', 'AC_EMAIL' => 'CrmEmail', 'AC_EMAIL_IN' => 'CrmEmail');
+	$kinds = array('AC_TEL' => 'CrmCall', 'AC_RDV' => 'CrmMeeting', 'AC_LINKEDIN' => 'CrmLinkedIn', 'AC_OTH' => 'CrmTask', 'AC_EMAIL' => 'CrmEmail', 'AC_EMAIL_IN' => 'CrmEmail');
 	$html = '';
 	if (count($rows) === 0) {
 		return '<tr class="oddeven"><td colspan="'.($withDeal ? 4 : 3).'"><span class="opacitymedium">'.$langs->trans('CrmNoRows').'</span></td></tr>';

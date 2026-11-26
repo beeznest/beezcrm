@@ -836,7 +836,7 @@ if ($mayCreateStep) {
 	print '<input type="hidden" name="action" value="addactivity">';
 	print '<input type="hidden" name="id" value="'.((int) $object->id).'">';
 	print '<select name="kind">';
-	foreach (array('call' => 'CrmCall', 'meeting' => 'CrmMeeting', 'task' => 'CrmTask', 'email' => 'CrmEmail') as $kind => $key) {
+	foreach (array('call' => 'CrmCall', 'meeting' => 'CrmMeeting', 'linkedin' => 'CrmLinkedIn', 'task' => 'CrmTask', 'email' => 'CrmEmail') as $kind => $key) {
 		$selected = ($kind === 'email') ? ' selected' : '';
 		print '<option value="'.$kind.'"'.$selected.'>'.$langs->trans($key).'</option>';
 	}
@@ -873,7 +873,7 @@ foreach ($events as $event) {
 	$mayChange = CrmActivity::mayChangeStep($user, (int) $event->fk_user_action);
 	if ($action === 'editactivity' && GETPOSTINT('eventid') === (int) $event->rowid && (int) $event->percent < 100 && $mayChange) {
 		$editIsEmail = ((string) $event->event_code === 'AC_EMAIL');
-		$editKind = ((string) $event->code === 'AC_TEL') ? 'call' : (((string) $event->code === 'AC_RDV') ? 'meeting' : 'task');
+		$editKind = array('AC_TEL' => 'call', 'AC_RDV' => 'meeting', 'AC_LINKEDIN' => 'linkedin')[(string) $event->code] ?? 'task';
 		print '<tr class="oddeven"><td colspan="6"><form method="POST" action="'.$_SERVER['PHP_SELF'].'">';
 		print '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="updateactivity">';
 		print '<input type="hidden" name="id" value="'.((int) $object->id).'"><input type="hidden" name="eventid" value="'.((int) $event->rowid).'">';
@@ -882,7 +882,7 @@ foreach ($events as $event) {
 			print dol_escape_htmltag((string) $event->label).' ';
 		} else {
 			print '<select name="kind">';
-			foreach (array('call' => 'CrmCall', 'meeting' => 'CrmMeeting', 'task' => 'CrmTask') as $kind => $key) {
+			foreach (array('call' => 'CrmCall', 'meeting' => 'CrmMeeting', 'linkedin' => 'CrmLinkedIn', 'task' => 'CrmTask') as $kind => $key) {
 				print '<option value="'.$kind.'"'.($kind === $editKind ? ' selected' : '').'>'.$langs->trans($key).'</option>';
 			}
 			print '</select> <input name="actlabel" class="minwidth200" required value="'.dol_escape_htmltag((string) $event->label).'"> ';

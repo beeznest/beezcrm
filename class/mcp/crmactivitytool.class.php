@@ -43,9 +43,9 @@ class CrmActivityTool extends CrmMcpTool
 				'id' => array('type' => 'integer', 'description' => 'Opportunity id. Omit to list across deals.'),
 				'scope' => array('type' => 'string', 'enum' => array('overdue', 'today', 'planned', 'done')),
 			)),
-			$this->definition('create_crm_activity', 'Create a call, meeting, task or logged e-mail on a deal. A future unfinished event is a next step.', array(
+			$this->definition('create_crm_activity', 'Create a call, meeting, LinkedIn action, task or logged e-mail on a deal. A future unfinished event is a next step.', array(
 				'id' => array('type' => 'integer'),
-				'kind' => array('type' => 'string', 'enum' => array('call', 'meeting', 'task', 'email')),
+				'kind' => array('type' => 'string', 'enum' => array('call', 'meeting', 'linkedin', 'task', 'email')),
 				'label' => array('type' => 'string'),
 				'date' => array('type' => 'string', 'description' => 'YYYY-MM-DD or unix time'),
 				'percentage' => array('type' => 'integer', 'description' => '0 for a next step, 100 for a completed step'),
@@ -54,10 +54,10 @@ class CrmActivityTool extends CrmMcpTool
 			$this->definition('change_crm_activity_to_done', 'Mark a CRM agenda event done.', array(
 				'event_id' => array('type' => 'integer'),
 			), array('event_id')),
-			$this->definition('update_crm_activity', 'Change a planned CRM step: its date and, for a call, meeting or task, its kind and title. A planned e-mail only changes date. A done step cannot be changed.', array(
+			$this->definition('update_crm_activity', 'Change a planned CRM step: its date and, for a call, meeting, LinkedIn action or task, its kind and title. A planned e-mail only changes date. A done step cannot be changed.', array(
 				'event_id' => array('type' => 'integer'),
 				'date' => array('type' => 'string', 'description' => 'YYYY-MM-DD or unix time'),
-				'kind' => array('type' => 'string', 'enum' => array('call', 'meeting', 'task')),
+				'kind' => array('type' => 'string', 'enum' => array('call', 'meeting', 'linkedin', 'task')),
 				'label' => array('type' => 'string'),
 				'assignee_id' => array('type' => 'integer', 'description' => 'New assignee (user id), for a user who may manage steps. Ignored for an outside agent.'),
 			), array('event_id', 'date')),
@@ -162,8 +162,8 @@ class CrmActivityTool extends CrmMcpTool
 			if ($date <= 0) {
 				return $this->fail('A date is required');
 			}
-			if (!in_array($this->argString($args, 'kind'), array('call', 'meeting', 'task', 'email'), true)) {
-				return $this->fail('kind must be call, meeting, task or email');
+			if (!in_array($this->argString($args, 'kind'), array('call', 'meeting', 'linkedin', 'task', 'email'), true)) {
+				return $this->fail('kind must be call, meeting, linkedin, task or email');
 			}
 			// A next step is 0, a completed one 100; nothing else is meaningful here.
 			$percentage = (isset($args['percentage']) && $this->argInt($args, 'percentage') >= 100) ? 100 : 0;

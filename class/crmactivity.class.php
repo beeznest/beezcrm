@@ -36,12 +36,12 @@ class CrmActivity
 	}
 
 	/**
-	 * Map a CRM step kind to an agenda type. Call and meeting need an active type and fall back to AC_OTH.
+	 * Map a CRM step kind to an agenda type. Call, meeting and LinkedIn need an active type and fall back to AC_OTH (LinkedIn: AC_LINKEDIN, added by schema step 9).
 	 * E-mail kinds use AC_EMAIL and AC_EMAIL_IN whether or not the type is active, as Dolibarr core does when it
 	 * logs a message sent from a proposal or an invoice: ActionComm looks the type up by code and the active flag
 	 * only hides it from the manual pick-lists. They fall back to AC_OTH only when the type row does not exist.
 	 *
-	 * @param string $kind call|meeting|task|email|email_in
+	 * @param string $kind call|meeting|linkedin|task|email|email_in
 	 */
 	public static function typeCode(DoliDB $db, string $kind): string
 	{
@@ -51,6 +51,8 @@ class CrmActivity
 			$wanted = 'AC_TEL';
 		} elseif ($kind === 'meeting') {
 			$wanted = 'AC_RDV';
+		} elseif ($kind === 'linkedin') {
+			$wanted = 'AC_LINKEDIN';
 		} elseif ($kind === 'email') {
 			$wanted = 'AC_EMAIL';
 			$needActive = false;
@@ -115,7 +117,7 @@ class CrmActivity
 	 * @param int    $socId  Third party
 	 * @param int    $contactId Primary contact
 	 * @param int    $ownerId Assigned user
-	 * @param string $kind   call|meeting|task|email
+	 * @param string $kind   call|meeting|linkedin|task|email
 	 * @param string $label  Event label
 	 * @param int    $datep  Start timestamp
 	 * @param int    $percentage 0 for a next step, 100 for a logged send
@@ -445,7 +447,7 @@ class CrmActivity
 	 * e-mail is its subject and is edited in the e-mail editor, so only its date changes here. A done step is history and
 	 * is refused.
 	 *
-	 * @param string $kind call|meeting|task, ignored for an e-mail
+	 * @param string $kind call|meeting|linkedin|task, ignored for an e-mail
 	 * @param int    $opportunityId Deal the step must belong to, 0 to skip that check
 	 * @return int 1 if OK, -1 on error with a language key in ->error
 	 */
@@ -484,7 +486,7 @@ class CrmActivity
 			if ($label !== '') {
 				$event->label = $label;
 			}
-			if (in_array($kind, array('call', 'meeting', 'task'), true)) {
+			if (in_array($kind, array('call', 'meeting', 'linkedin', 'task'), true)) {
 				$code = self::typeCode($this->db, $kind);
 				$type = new CActionComm($this->db);
 				if ($type->fetch($code) > 0) {

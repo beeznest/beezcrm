@@ -70,4 +70,11 @@ crmCliCheck('sorted by amount', $amounts === $sorted);
 crmCliCheck('an unknown sort column falls back', count($deal->fetchList($user, 'open', 0, 0, '', 2, 0, 'o.ref; DROP TABLE x', 'asc')) === 2);
 crmCliCheck('the search count matches', $deal->countList($user, '', 0, 0, 'ZDEAL') === 2);
 
+crmCliCheck('the LinkedIn agenda type exists after the schema step', crmEnsureLinkedInType($db) && crmEnsureLinkedInType($db));
+crmCliCheck('typeCode maps linkedin to AC_LINKEDIN', CrmActivity::typeCode($db, 'linkedin') === 'AC_LINKEDIN');
+$linkedin = $activity->create($user, (int) $dealA->id, 0, 0, $ownerId, 'linkedin', 'Connect on LinkedIn', $now + 86400);
+$linkedinRow = $linkedin > 0 ? $activity->fetchPlanned($linkedin, (int) $dealA->id) : null;
+crmCliCheck('a LinkedIn step is stored with its own type', $linkedinRow !== null && $linkedinRow->code === 'AC_LINKEDIN');
+crmCliCheck('a step can be changed to LinkedIn and back', $activity->updateStep($user, $linkedin, 'task', '', $now + 86400, (int) $dealA->id) === 1 && $activity->fetchPlanned($linkedin, (int) $dealA->id)->code === 'AC_OTH' && $activity->updateStep($user, $linkedin, 'linkedin', '', $now + 86400, (int) $dealA->id) === 1 && $activity->fetchPlanned($linkedin, (int) $dealA->id)->code === 'AC_LINKEDIN');
+
 crmCliFinish();
