@@ -185,6 +185,12 @@ Only an open deal changes: if the deal was already won or lost, nothing happens.
 
 Do not leave a dead deal open "just in case". If the prospect may come back later, close it as lost with the right reason and open a new deal when they do.
 
+### Copying an outreach, with a translation (from v1.3.0)
+
+On the card of an automated outreach, the line **Copy this outreach** (you need the right **Manage automated outreach**) makes a new outreach with **all the steps** of this one: kind, delay, subject, text, format and send mode. You can type a label for the copy; left empty it is the label followed by "(copy)". The copy has its own reference and the same stop rules, and it is **inactive**: read it, change what you want, then switch it on. Prospects enrolled on the original, and its journal, are not copied, and the original is not touched.
+
+To reuse a plan in another language, tick **Translate with AI into** and pick the language: the label, the subjects and the texts of all the steps are translated in the copy (placeholders such as `__CONTACT__` and the HTML formatting are kept). It needs the AI assistant to be on (same conditions as the AI button of a step; the line says so when it is not available). Only the templates are sent to the AI service, never data about a customer. The call can take half a minute. If the service fails, or answers something unusable (wrong number of steps, a lost placeholder), **nothing is created** and the message says why: try again. Always read a translated copy before you switch it on: it is a machine translation.
+
 ### Deleting an outreach (administrators, from v1.2.0)
 
 For the cleaning of tests: someone with the right **Configure CRM** sees **Delete the outreach completely** on the card of an automated outreach. After a confirmation (it counts the steps, enrolments and journal lines, and warns if some enrolments are still running) the outreach, its steps, its enrolments and its journal are deleted for good. The deals and the agenda events the outreach made (drafts, e-mails sent) stay. A trash icon on a line of the enrolment list deletes only that enrolment and its journal lines.
