@@ -302,6 +302,64 @@ class Sequence
 	}
 
 	/**
+	 * From v1.3.0. Copy this outreach with all its steps (kind, delay, subject, text and send mode). The copy is a new outreach with a
+	 * new reference, **inactive** so that nothing runs before it has been read, with the same stop rules. No enrolment and no journal
+	 * line is copied. Done in one transaction: either the whole copy exists or nothing.
+	 *
+	 * @param User                                                                $user  Who copies (needs the right "sequence")
+	 * @param string                                                              $label Label of the copy, empty for the translated label or the label with "(copy)"
+	 * @param array{label?:string,steps?:array<int,array{subject:string,body:string}>}|null $texts Replacement texts, for a translation: the steps by position in this outreach (0 is the first)
+	 * @return int Id of the copy, -1 on error with a language key in ->error
+	 */
+	public function duplicate(User $user, string $label = '', ?array $texts = null): int
+	{
+		crmLoadLangs();
+		global $langs;
+		if ($this->id <= 0) {
+			$this->error = 'CrmErrorSequenceNotFound';
+			return -1;
+		}
+		if (!$user->hasRight('crm', 'sequence')) {
+			$this->error = 'CrmErrorSequenceCopyRights';
+			return -1;
+		}
+		$label = crmSingleLine(strip_tags($label), 255);
+		if ($label === '') {
+			$label = (isset($texts['label']) && trim((string) $texts['label']) !== '')
+				? (string) $texts['label']
+				: $this->label.' '.$langs->transnoentitiesnoconv('CrmSequenceCopySuffix');
+		}
+		$copy = new Sequence($this->db);
+		$copy->label = $label;
+		$copy->active = 0;
+		$copy->stop_on_reply = $this->stop_on_reply;
+		$copy->stop_on_won = $this->stop_on_won;
+		$copy->stop_on_lost = $this->stop_on_lost;
+		$this->db->begin();
+		$newId = $copy->create($user);
+		if ($newId <= 0) {
+			$this->db->rollback();
+			$this->error = $copy->error;
+			return -1;
+		}
+		foreach ($this->fetchSteps() as $index => $step) {
+			$subject = (string) $step->subject;
+			$body = (string) $step->body;
+			if (isset($texts['steps'][$index])) {
+				$subject = (string) $texts['steps'][$index]['subject'];
+				$body = ((string) $step->action === 'email') ? (string) $texts['steps'][$index]['body'] : $body;
+			}
+			if ($copy->addStep((string) $step->action, (int) $step->delay_days, $subject, $body, (string) ($step->send_mode ?? '')) <= 0) {
+				$this->db->rollback();
+				$this->error = $copy->error;
+				return -1;
+			}
+		}
+		$this->db->commit();
+		return $newId;
+	}
+
+	/**
 	 * From v1.2.0. Delete an outreach completely, for the cleaning of tests: its journal, its enrolments, its steps and itself. Only
 	 * a user who may configure the CRM can. The agenda events that the outreach made on the deals (drafts, e-mails sent, tasks) are
 	 * agenda events and stay, like every event of the module.

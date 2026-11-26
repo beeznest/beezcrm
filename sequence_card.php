@@ -84,6 +84,43 @@ if ($action === 'aitemplate') {
 	exit;
 }
 
+if ($action === 'copysequence') {
+	// From v1.3.0: copy the outreach with all its steps, optionally translated by the AI service. The AI is asked first: when it fails
+	// nothing is created, and the message says why.
+	crmRequireRight('sequence');
+	$copyTexts = null;
+	if (GETPOSTINT('translate')) {
+		$languages = $langs->get_available_languages(DOL_DOCUMENT_ROOT, 12, 0, 1);
+		$targetCode = GETPOST('translate_lang', 'aZ09');
+		$copyError = '';
+		if (!$aiStepAvailable) {
+			$copyError = $langs->transnoentitiesnoconv('CrmAiStepOff');
+		} elseif (!isset($languages[$targetCode])) {
+			$copyError = $langs->transnoentitiesnoconv('CrmErrorAiTranslateLanguage');
+		} else {
+			$aiCopy = new CrmAiReply($db);
+			$copyTexts = !$aiCopy->allow($user) ? null : $aiCopy->translateSequence($sequence->label, $sequence->fetchSteps(), $languages[$targetCode].' ('.$targetCode.')');
+			if ($copyTexts === null) {
+				$copyError = (strpos($aiCopy->error, 'CrmError') === 0 || $aiCopy->error === 'CrmAiRateLimited') ? $langs->transnoentitiesnoconv($aiCopy->error) : $langs->transnoentitiesnoconv('CrmAiError', $aiCopy->error);
+			}
+		}
+		if ($copyError !== '') {
+			setEventMessages($copyError, null, 'errors');
+			header('Location: '.$back);
+			exit;
+		}
+	}
+	$newId = $sequence->duplicate($user, GETPOST('copylabel', 'nohtml'), $copyTexts);
+	if ($newId <= 0) {
+		setEventMessages(crmErrorText($sequence->error !== '' ? $sequence->error : 'Error'), null, 'errors');
+		header('Location: '.$back);
+	} else {
+		setEventMessages($langs->trans('CrmSequenceCopied'), null);
+		header('Location: '.dol_buildpath('/crm/sequence_card.php', 1).'?id='.$newId);
+	}
+	exit;
+}
+
 if ($action === 'updatesequence') {
 	crmRequireRight('sequence');
 	$sequence->ref = GETPOST('ref', 'nohtml');
@@ -227,6 +264,27 @@ if ($action === 'askdelstep' && $user->hasRight('crm', 'sequence') && $sequence-
 	$waiting = $sequence->countWaitingOnStep(GETPOSTINT('stepid'));
 	$question = $langs->trans('CrmConfirmDeleteStep').($waiting > 0 ? ' '.$langs->trans('CrmConfirmDeleteStepWaiting', $waiting) : '');
 	print $form->formconfirm($back.'&stepid='.GETPOSTINT('stepid'), $langs->trans('Delete'), $question, 'confirm_delstep', '', 0, 1);
+}
+if ($user->hasRight('crm', 'sequence')) {
+	// From v1.3.0: copy the outreach and its steps, with the option of a translation by the AI service.
+	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'" class="marginbottomonly">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="action" value="copysequence">';
+	print '<input type="hidden" name="id" value="'.((int) $sequence->id).'">';
+	print '<strong>'.$langs->trans('CrmCopySequence').'</strong> ';
+	print '<input name="copylabel" class="minwidth300" maxlength="255" placeholder="'.dol_escape_htmltag($langs->trans('CrmCopyLabelPlaceholder')).'"> ';
+	if ($aiStepAvailable) {
+		print '<label><input type="checkbox" name="translate" value="1"> '.$langs->trans('CrmCopyTranslate').'</label> ';
+		print $form->selectarray('translate_lang', $langs->get_available_languages(DOL_DOCUMENT_ROOT, 12, 0, 1), $langs->defaultlang, 0, 0, 0, '', 0, 0, 0, '', 'minwidth200', 1).' ';
+	} else {
+		print '<span class="opacitymedium" title="'.dol_escape_htmltag($langs->trans('CrmAiStepOff')).'">'.$langs->trans('CrmCopyTranslateOff').'</span> ';
+	}
+	print '<input type="submit" class="button" value="'.dol_escape_htmltag($langs->trans('CrmCopy')).'">';
+	print crmHelp($langs->trans('CrmCopySequenceHelp'), 'span', true);
+	if ($aiStepAvailable) {
+		print crmHelp($langs->trans('CrmCopyTranslateHelp', CrmAiReply::serviceLabel()), 'span', true);
+	}
+	print '</form>';
 }
 if ($user->hasRight('crm', 'sequence')) {
 	print '<form method="POST" action="'.$_SERVER['PHP_SELF'].'">';
