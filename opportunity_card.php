@@ -272,7 +272,9 @@ if ($action === 'updateactivity' && $object->id > 0) {
 	if (!$mayCreateStep) {
 		accessforbidden();
 	}
-	$when = GETPOSTDATE('actdate', 'getpost');
+	// The edit row has its own date field name: the date picker finds its day, month and year inputs by id, and the add form
+	// above holds an `actdate` too, so a shared name made the picker write into the wrong form.
+	$when = GETPOSTDATE('editactdate', 'getpost');
 	$activity = new CrmActivity($db);
 	if ($activity->updateStep($user, GETPOSTINT('eventid'), GETPOST('kind', 'aZ09'), GETPOST('actlabel', 'alphanohtml'), is_numeric($when) ? (int) $when : 0, (int) $object->id, GETPOSTINT('respid')) <= 0) {
 		setEventMessages(crmErrorText($activity->error), null, 'errors');
@@ -896,7 +898,7 @@ foreach ($events as $event) {
 		}
 		// Minutes by 5, unless the step was saved at a minute that is not a multiple of 5: it would be changed by saving.
 		$eventTime = (int) $db->jdate($event->datep);
-		print $form->selectDate($eventTime, 'actdate', 1, 1, 0, '', 1, 0, 0, '', '', '', '', ((int) dol_print_date($eventTime, '%M') % 5 === 0) ? 5 : 1);
+		print $form->selectDate($eventTime, 'editactdate', 1, 1, 0, '', 1, 0, 0, '', '', '', '', ((int) dol_print_date($eventTime, '%M') % 5 === 0) ? 5 : 1);
 		print ' <input type="submit" class="button" value="'.$langs->trans('Save').'"> <a class="button button-cancel" href="'.dol_escape_htmltag($back).'">'.$langs->trans('Cancel').'</a>';
 		print '</form></td></tr>';
 		continue;
