@@ -214,7 +214,7 @@ class CrmMailArchive
 	 * @param User                 $user User saved as author of the event
 	 * @param array<string,mixed>  $mail msgid, in_reply_to, references, from, to, cc, subject, body, date (timestamp), auto (bool: written
 	 *                                   by a machine), authresults (Authentication-Results header of our own server, or '')
-	 * @return array{status:string,deal:int,event:int} status is recorded, duplicate, ignored or error
+	 * @return array{status:string,deal:int,event:int,reason?:string} status is recorded, duplicate, ignored or error; reason (from v1.3.0) says why a message was ignored: nodeal, auth, untrusted or forwardunknown
 	 */
 	public function record(User $user, array $mail): array
 	{
@@ -231,6 +231,8 @@ class CrmMailArchive
 		$fromAddress = count($fromAddresses) > 0 ? $fromAddresses[0] : '';
 		$direction = $this->isInternalAddress($fromAddress) ? 'out' : 'in';
 		$dealId = $this->findDeal($ids, (string) ($mail['subject'] ?? ''));
+		// From v1.3.0: a colleague forwards a message of the prospect to the CRM mailbox. The prospect is then in the body, not in the headers.
+		$forward = ($direction === 'out') ? crmForwardedOriginal((string) ($mail['subject'] ?? ''), (string) ($mail['body'] ?? '')) : null;
 		if ($dealId <= 0) {
 			// From v1.2.0: no tracking id, thread or reference, but the other end is the contact of exactly one open deal.
 			$counterparts = $direction === 'in'
@@ -238,21 +240,24 @@ class CrmMailArchive
 				: array_merge(crmAddressesIn((string) ($mail['to'] ?? '')), crmAddressesIn((string) ($mail['cc'] ?? '')));
 			$dealId = $this->findDealByContact($counterparts);
 		}
+		if ($dealId <= 0 && $forward !== null) {
+			$dealId = $this->findDealByContact(array($forward['address']));
+		}
 		if ($dealId <= 0) {
-			return array('status' => 'ignored', 'deal' => 0, 'event' => 0);
+			return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'nodeal');
 		}
 		$deal = $this->fetchDeal($dealId);
 		if (!$deal) {
-			return array('status' => 'ignored', 'deal' => 0, 'event' => 0);
+			return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'nodeal');
 		}
 
 		// Who wrote it, who it goes to, and does the deal know any of them? Otherwise it is not ours to attach.
 		$authResults = trim((string) ($mail['authresults'] ?? ''));
 		if ($authResults !== '' && !crmMailAuthPassed($authResults)) {
-			return array('status' => 'ignored', 'deal' => 0, 'event' => 0);
+			return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'auth');
 		}
 		if (getDolGlobalInt('CRM_ARCHIVE_REQUIRE_AUTH') && !crmMailAuthPassed($authResults)) {
-			return array('status' => 'ignored', 'deal' => 0, 'event' => 0);
+			return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'auth');
 		}
 		$known = $this->knownAddresses($deal);
 		$trusted = false;
@@ -266,8 +271,25 @@ class CrmMailArchive
 				}
 			}
 		}
+		if (!$trusted && $forward !== null) {
+			// Forwarded by a colleague (an internal address, checked above through the direction): the message counts as received
+			// from the original sender, provided that one is known to the deal.
+			if (crmSenderTrusted($forward['address'], $known)) {
+				$trusted = true;
+				$direction = 'in';
+				$mail['from'] = $forward['from'];
+				if ($forward['subject'] !== '') {
+					$mail['subject'] = $forward['subject'];
+				}
+				if ($forward['date'] > 0) {
+					$mail['date'] = $forward['date'];
+				}
+			} else {
+				return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'forwardunknown');
+			}
+		}
 		if (!$trusted) {
-			return array('status' => 'ignored', 'deal' => 0, 'event' => 0);
+			return array('status' => 'ignored', 'deal' => 0, 'event' => 0, 'reason' => 'untrusted');
 		}
 		$automatic = !empty($mail['auto']);
 		$date = crmClampMailDate((int) ($mail['date'] ?? 0), dol_now());

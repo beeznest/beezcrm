@@ -72,5 +72,23 @@ $db->query('UPDATE '.$prefix."crm_opportunity SET status = 'won' WHERE rowid = "
 crmCliCheck('with no open deal nothing is attached', $archive->findDealByContact(array('alice.contact@example.com')) === 0);
 crmCliCheck('our own address is never a contact match', $archive->findDealByContact(array('crm@example.com')) === 0);
 
+// From v1.3.0: a colleague forwards a message of the prospect to the CRM mailbox.
+$conf->global->MAIL_FROM_EMAILS_TO_CONSIDER_SENDING = 'colleague@mycrm.test';
+$conf->global->CRM_MAIL_FROM = 'crm@mycrm.test';
+$db->query('UPDATE '.$prefix."crm_opportunity SET status = 'open' WHERE rowid IN (".((int) $dealA->id).')');
+$fwdBody = "-------- Courriel original --------\r\n\r\n OBJET:\r\n RE: Hello again\r\n\r\n DATE:\r\n 2026-11-26 10:09\r\n\r\n DE:\r\n Alice <alice.contact@example.com>\r\n\r\nText";
+$ref = (string) $db->fetch_object($db->query('SELECT ref FROM '.$prefix.'crm_opportunity WHERE rowid = '.((int) $dealA->id)))->ref;
+$r = $archive->record($user, $mail(array('from' => 'Colleague <colleague@mycrm.test>', 'to' => 'crm@mycrm.test', 'subject' => 'Fwd: RE: Hello again ['.$ref.']', 'body' => $fwdBody)));
+crmCliCheck('forward by a colleague with a marker is recorded', $r['status'] === 'recorded' && $r['deal'] === (int) $dealA->id);
+$row = $db->fetch_object($db->query('SELECT c.code, a.email_subject FROM '.$prefix.'actioncomm a INNER JOIN '.$prefix.'c_actioncomm c ON c.id = a.fk_action WHERE a.id = '.((int) $r['event'])));
+crmCliCheck('it counts as a received message with the original subject', $row && $row->code === 'AC_EMAIL_IN' && $row->email_subject === 'RE: Hello again');
+$r = $archive->record($user, $mail(array('from' => 'colleague@mycrm.test', 'to' => 'crm@mycrm.test', 'subject' => 'Fwd: RE: Hello again', 'body' => $fwdBody)));
+crmCliCheck('forward without marker: the original sender finds the deal', $r['status'] === 'recorded' && $r['deal'] === (int) $dealA->id);
+$stranger = str_replace('alice.contact@example.com', 'someone@elsewhere.net', $fwdBody);
+$r = $archive->record($user, $mail(array('from' => 'colleague@mycrm.test', 'to' => 'crm@mycrm.test', 'subject' => 'Fwd: RE: Hello again ['.$ref.']', 'body' => $stranger)));
+crmCliCheck('forward of an unknown sender is ignored with a reason', $r['status'] === 'ignored' && ($r['reason'] ?? '') === 'forwardunknown');
+$r = $archive->record($user, $mail(array('from' => 'outsider@example.net', 'to' => 'crm@mycrm.test', 'subject' => 'Fwd: RE: Hello again ['.$ref.']', 'body' => $fwdBody)));
+crmCliCheck('a forward by someone who is not internal is ignored', $r['status'] === 'ignored');
+
 $db->rollback();
 crmCliFinish();

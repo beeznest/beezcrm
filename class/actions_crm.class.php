@@ -143,7 +143,7 @@ class ActionsCrm extends CommonHookActions
 			'auto' => crmIsAutomaticMail($header),
 			'authresults' => crmHeaderValue($header, 'Authentication-Results'),
 		));
-		dol_syslog('CRM e-mail archive: '.$result['status'].' deal='.$result['deal'].' event='.$result['event'], LOG_INFO);
+		dol_syslog('CRM e-mail archive: '.$result['status'].' deal='.$result['deal'].' event='.$result['event'].(isset($result['reason']) ? ' reason='.$result['reason'] : ''), LOG_INFO);
 		if ($result['status'] === 'error') {
 			$this->resprints = $archive->error;
 			return -1;

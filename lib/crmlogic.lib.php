@@ -487,6 +487,79 @@ function crmSenderTrusted(string $address, array $known): bool
 }
 
 /**
+ * From v1.3.0. The original message inside a forwarded one: who wrote it, its subject and its date. A forward is recognised by a
+ * separator line of the usual mail programs ("Forwarded message", "Original Message", "Courriel original", "Message transféré"...) or by
+ * a subject starting with Fwd:, Fw:, TR:, WG:, RV: or ENC:. The first "From / De / Von" line after the separator gives the sender (its
+ * value may be on the next line, as in the text version of a Thunderbird forward); "Subject / Objet" and "Date / Envoyé" are read in
+ * the same few lines. Returns null when the message is no forward or no sender with an address is found.
+ *
+ * @param string $subject Subject of the forwarding message
+ * @param string $body    Body (plain text or HTML) of the forwarding message
+ * @return array{from:string,address:string,subject:string,date:int}|null from is the raw value (name and address)
+ */
+function crmForwardedOriginal(string $subject, string $body): ?array
+{
+	$prefixed = (preg_match('/^\s*(fwd?|tr|wg|rv|enc|i)\s*:/i', $subject) === 1);
+	if (preg_match('/<(br|p|div|tr|td)\b/i', $body)) {
+		$body = preg_replace('/<(br|\/p|\/div|\/tr|\/td)\b[^>]*>/i', "\n", $body) ?? $body;
+		$body = html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+	}
+	$lines = preg_split('/\r\n|\r|\n/', $body) ?: array();
+	$start = -1;
+	foreach ($lines as $index => $line) {
+		if (preg_match('/^[\s>]*(-{2,}|_{5,})?\s*(forwarded message|original message|courriel original|message transf[ée]r[ée]|message d.origine|message original|mensaje reenviado|weitergeleitete nachricht|urspr[üu]ngliche nachricht|messaggio inoltrato|begin forwarded message|d[ée]but du message transf[ée]r[ée])/iu', $line)) {
+			$start = $index;
+			break;
+		}
+	}
+	if ($start < 0 && !$prefixed) {
+		return null;
+	}
+	$labels = array(
+		'from' => 'from|de|von|da|van|desde|od',
+		'subject' => 'subject|objet|betreff|oggetto|asunto|onderwerp',
+		'date' => 'date|sent|envoy[ée]|gesendet|datum|inviato|enviado|verzonden',
+	);
+	$found = array();
+	$count = count($lines);
+	$limit = min($count, max($start, 0) + 40);
+	for ($i = max($start, 0); $i < $limit; $i++) {
+		$line = trim(preg_replace('/^[\s>*]+/', '', (string) $lines[$i]) ?? '');
+		foreach ($labels as $key => $names) {
+			if (isset($found[$key]) || !preg_match('/^('.$names.')\s*:\s*(.*)$/iu', $line, $m)) {
+				continue;
+			}
+			$value = trim($m[2]);
+			for ($j = $i + 1; $value === '' && $j < min($count, $i + 4); $j++) {
+				$next = trim(preg_replace('/^[\s>*]+/', '', (string) $lines[$j]) ?? '');
+				if ($next !== '' && !preg_match('/^[^:\s]{2,12}\s*:\s*$/u', $next)) {
+					$value = $next;
+				}
+			}
+			if ($value !== '') {
+				$found[$key] = $value;
+			}
+			break;
+		}
+		if (isset($found['from']) && $start < 0 && count($found) < 2 && $i - max($start, 0) > 12) {
+			break;
+		}
+	}
+	if (!isset($found['from'])) {
+		return null;
+	}
+	$addresses = crmAddressesIn($found['from']);
+	if (count($addresses) === 0) {
+		return null;
+	}
+	if ($start < 0 && !isset($found['subject']) && !isset($found['date'])) {
+		return null;
+	}
+	$time = isset($found['date']) ? strtotime($found['date']) : false;
+	return array('from' => $found['from'], 'address' => $addresses[0], 'subject' => $found['subject'] ?? '', 'date' => ($time === false) ? 0 : (int) $time);
+}
+
+/**
  * True for a message a machine wrote: a bounce, an out-of-office reply, a mailing list or a bulk message, by the headers
  * RFC 3834 and the usual mail systems set. Such a message is not a person answering, so it must not stop an outreach.
  */

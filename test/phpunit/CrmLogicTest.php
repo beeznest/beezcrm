@@ -360,6 +360,29 @@ class CrmLogicTest extends TestCase
 	}
 
 	/**
+	 * From v1.3.0: the original sender, subject and date inside a forwarded message, in the layouts of the usual mail programs.
+	 *
+	 * @return void
+	 */
+	public function testForwardedOriginal()
+	{
+		$thunderbird = "-------- Courriel original --------\r\n\r\n OBJET:\r\n RE: Suivi contact Chamilo Pro\r\n\r\n DATE:\r\n 2026-11-26 10:09\r\n\r\n DE:\r\n Jean Prospect <jean@prospect.org>\r\n\r\n POUR:\r\n Rudy <rudy@beeznest.com>\r\n\r\nBonjour";
+		$r = crmForwardedOriginal('Fwd: RE: Suivi contact Chamilo Pro [O2026-0043]', $thunderbird);
+		$this->assertSame('jean@prospect.org', $r['address'] ?? '');
+		$this->assertSame('RE: Suivi contact Chamilo Pro', $r['subject'] ?? '');
+		$this->assertGreaterThan(0, $r['date'] ?? 0);
+		$gmail = "FYI\n\n---------- Forwarded message ---------\nFrom: Ann <ann@customer.com>\nDate: Mon, 3 Nov 2026 at 10:00\nSubject: Quote\nTo: Me <me@beeznest.com>\n\nText";
+		$r = crmForwardedOriginal('Fwd: Quote', $gmail);
+		$this->assertSame('ann@customer.com', $r['address'] ?? '');
+		$outlook = "Voir ci-dessous\n\nDe : Paul <paul@client.fr>\nEnvoyé : lundi 3 novembre 2026 10:00\nÀ : Moi\nObjet : Devis\n\nTexte";
+		$r = crmForwardedOriginal('TR: Devis', $outlook);
+		$this->assertSame('paul@client.fr', $r['address'] ?? '');
+		$this->assertNull(crmForwardedOriginal('Hello', "From: x@y.com\nSubject: not a forward"));
+		$this->assertNull(crmForwardedOriginal('Fwd: nothing', 'Just text, no header block'));
+		$this->assertSame('ann@customer.com', crmForwardedOriginal('x', "<div>---------- Forwarded message ---------<br>From: Ann &lt;ann@customer.com&gt;<br>Subject: Q<br></div>")['address'] ?? '');
+	}
+
+	/**
 	 * A sender is trusted when it is a known address or shares the domain of one, except on public mail services.
 	 *
 	 * @return void
