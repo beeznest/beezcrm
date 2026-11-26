@@ -33,7 +33,7 @@ Nothing shows if the BeezCRM module is off or if you have no CRM right. You only
 - **Contact**: the person you talk to at that company.
 - **Deal** (also called opportunity): one chance to sell something to that account. One account can have several deals.
 - **Stage**: where the deal stands in your sales process. Each stage has a probability of winning. With the standard setup: New 10%, Replied to outreach 15%, Qualified 25%, Proposal sent 50%, Negotiation 75%, then Won and Lost. **Replied to outreach** is where a deal lands by itself when the prospect answers an approach (an e-mail of an outreach, or any e-mail recorded on the deal): it is the signal to qualify the lead. A deal that is already further on stays where it is.
-- **Next step**: the next thing you will do on the deal, with a date: a call, a meeting, a task or an e-mail to write. It is an event in the Dolibarr agenda.
+- **Next step**: the next thing you will do on the deal, with a date: a call, a meeting, a LinkedIn action (from v1.3.0), a task or an e-mail to write. It is an event in the Dolibarr agenda.
 
 ## Three rules that make everything else work
 
@@ -81,7 +81,7 @@ From v1.2.0 the "Description" of a deal is replaced by **Internal notes**: a lis
 
 **Why.** The deal is now open, so rule 1 applies from the start.
 
-**How.** On the deal card, section **Next step**: pick the kind (call, meeting, task, e-mail), give it a title, a date **and a time** (hour and minutes, by steps of 5 minutes; from v1.2.0, before that only the date), and press Create. The form proposes tomorrow at about the same time. For example: "Call to understand the need", tomorrow at 10:30.
+**How.** On the deal card, section **Next step**: pick the kind (call, meeting, LinkedIn, task, e-mail; LinkedIn from v1.3.0), give it a title, a date **and a time** (hour and minutes, by steps of 5 minutes; from v1.2.0, before that only the date), and press Create. The form proposes tomorrow at about the same time. For example: "Call to understand the need", tomorrow at 10:30.
 
 **Change or remove a next step.** In the same list, a planned step has two more icons next to the check mark: **Modify** (the row becomes a small form: kind, title, date and time) and **Delete** (asks for a confirmation). Postponing a call is a change of date, not a new step. A planned e-mail only has its date changed here; its subject and text are edited in the e-mail editor (envelope icon). A step that is done is history and can be neither changed nor deleted. You may only act on steps of deals you are allowed to see.
 

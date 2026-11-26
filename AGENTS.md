@@ -20,7 +20,7 @@ Guidance for AI agents working on the **BeezCRM** external module for Dolibarr (
 
 Editing files in `/var/www/dolibarr-crm` is live immediately through the symlink. There is no build step. This directory is a git repository (branch `main`).
 
-Do not edit anything under `/var/www/dolibarr/htdocs` (core). The design rule is: no core patch, no extrafield, no `ALTER` on core tables, no new `llx_c_actioncomm` rows. If a change seems to need one, find another way or ask.
+Do not edit anything under `/var/www/dolibarr/htdocs` (core). The design rule is: no core patch, no extrafield, no `ALTER` on core tables, no new `llx_c_actioncomm` rows (the one exception, decided by the maintainer in v1.3.0: `AC_LINKEDIN`, schema step 9). If a change seems to need one, find another way or ask.
 
 ## Dolibarr in a nutshell
 
@@ -48,7 +48,7 @@ Key rules (details in `doc/STRUCTURE_ANALYSIS.md`):
 - Closing lost requires a loss reason from the dictionary. Both won and lost write `date_close` and a stage-history row.
 - Reports use `llx_crm_stage_history` (cohort conversion), not column counts. Win rate = won / (won + lost) by close date; cycle time uses won deals only.
 - Qualification is a short editable checklist (seed NEED / BUDGET / DECISION / TIMELINE, 25 points each); score is the sum of "yes" points, capped at 100.
-- Agenda events link to a deal with `elementtype = 'opportunity@crm'` and `fk_element = <deal id>`, and use existing types `AC_TEL`, `AC_RDV`, `AC_OTH` (`AC_EMAIL` and `AC_EMAIL_IN` for e-mails, active or not, as core does). They are created through `ActionComm`, never by direct SQL, and survive module disable.
+- Agenda events link to a deal with `elementtype = 'opportunity@crm'` and `fk_element = <deal id>`, and use existing types `AC_TEL`, `AC_RDV`, `AC_OTH` (and `AC_LINKEDIN` from v1.3.0) (`AC_EMAIL` and `AC_EMAIL_IN` for e-mails, active or not, as core does). They are created through `ActionComm`, never by direct SQL, and survive module disable.
 - E-mail history: customer e-mails sent for a deal go through `crmSendMail(..., $dealId)` (tracking id `crm<dealId>` in the Message-ID, optional copy to `CRM_ARCHIVE_MAILBOX`) and are stored as done agenda events. Reading the mailbox is the core E-mail collector's job; the module only adds the operation `hookcrmrecordemail` (`ActionsCrm`, class `CrmMailArchive`). Never add IMAP code to the module. Details in `doc/STRUCTURE_ANALYSIS.md` ("E-mail history").
 - Outreach e-mail steps are drafts by default (`CRM_SEQUENCE_EMAIL_MODE`; anything but `send` means draft): a planned `AC_EMAIL` event, label = subject with `[<deal ref>]`, note = text, reviewed in `email_compose.php` through `CrmEmailDraft`. Sending, registering a manual send and discarding replace or delete the event (`ActionComm::update` does not write the e-mail columns, so no in-place update and no SQL). `CrmMailArchive` matches an imported message to a deal by tracking id, thread, or the `[<ref>]` in the subject, and replaces a pending outgoing event instead of doubling it.
 - E-mail is plain text or HTML, one form only: the plain-text alternative of an HTML message is derived (`crmHtmlToText`), never stored or edited apart, because Dolibarr's `CMailFile` builds it and cannot take another. Anything that reads an event note as text must convert it with `crmHtmlToText()` when `crmLooksLikeHtml()`. Read HTML input with `restricthtml`, plain input with `nohtml`. The ajax `previewtext` action must define `NOTOKENRENEWAL` before the bootstrap.

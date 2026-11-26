@@ -4,12 +4,13 @@ The version of the module is the `$this->version` property of `core/modules/modC
 
 ## 1.3.0 (2026-11-16)
 
-The module is renamed BeezCRM, gets its logo, and the Home page shows the upcoming steps. No change of the tables or of the rights: updating needs no schema step. The left menu has Activities right after Home (disable and enable the module again to apply it).
+The module is renamed BeezCRM, gets its logo, and the Home page shows the upcoming steps. One schema step (9, the agenda type "LinkedIn"); no change of the rights. The left menu has Activities right after Home (disable and enable the module again to apply it).
 
 Documentation rule for this version: as for 1.2.0, whatever changes an interface is marked **From v1.3.0** in the guides.
 
 ### Added
 
+- **"LinkedIn" as a kind of next step.** The kind list of the Next step form (and of its edit form) now offers LinkedIn, next to call, meeting, task and e-mail, and the MCP tools `create_crm_activity` and `update_crm_activity` accept `kind = linkedin`. It is a real agenda type, `AC_LINKEDIN` "LinkedIn", added by schema step 9 (run when the module is enabled again; until then a LinkedIn step is stored as a task). It shows as "LinkedIn" in the lists, the history and the Dolibarr agenda.
 - **Activities right after Home in the left menu.** The menu order is now Home, Activities, Pipeline, Opportunities, Automated outreach, Reports. The order of the menu is read from the module descriptor, so it changes when the module is disabled and enabled again.
 - **The module is called BeezCRM.** The name shown in Dolibarr (module list, setup page) is now "BeezCRM", and the module has an official logo (`img/crm.svg`, `img/crm_logo_512.png`, used as the module picto `crm@crm`). The menus, the permissions and every other label keep saying "CRM", and the technical name stays `crm` (folder `custom/crm`, tables `llx_crm_*`, constants, rights, MCP tool names): nothing to migrate.
 - **Upcoming steps on Home.** The Home page lists the next planned steps (today's and later, soonest first, 15 at most, with a link to the full list in Activities). The blocks now come in this order: overdue steps, upcoming steps, past expected close, deals with no next step, then rotting deals and the forecast.
