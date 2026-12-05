@@ -59,7 +59,7 @@ class CrmCron
 	 */
 	public function runOwnerReminders(): int
 	{
-		global $conf, $langs;
+		global $conf, $langs, $user;
 		$this->output = '';
 		if (!isModEnabled('crm')) {
 			$this->output = 'CRM is disabled';
@@ -84,6 +84,7 @@ class CrmCron
 			return 0;
 		}
 		$report = new CrmReport($this->db);
+		$activity = new CrmActivity($this->db);
 		$sent = 0;
 		$skipped = 0;
 		while ($owner = $this->db->fetch_object($resql)) {
@@ -93,7 +94,14 @@ class CrmCron
 				continue;
 			}
 			$hygiene = $report->hygieneForOwner($ownerId);
-			$body = $this->reminderBody($hygiene);
+			$scheduled = array();
+			$limit = crmTodayStart() + 7 * 86400;
+			foreach ($activity->fetchList($user, 'planned', $ownerId) as $event) {
+				if ((int) $this->db->jdate($event->datep) < $limit) {
+					$scheduled[] = $event;
+				}
+			}
+			$body = $this->reminderBody($hygiene, $scheduled);
 			if ($body === '') {
 				continue;
 			}
@@ -107,7 +115,7 @@ class CrmCron
 			} elseif ($dry) {
 				$status = 'simulated';
 			} else {
-				$result = crmSendMail($email, $subject, $body);
+				$result = crmSendMail($email, $subject, $body, 0, true);
 				if (!$result['ok']) {
 					$status = 'error';
 					$error = $result['error'];
@@ -158,46 +166,53 @@ class CrmCron
 	}
 
 	/**
+	 * HTML body of the digest: sections in order overdue, scheduled (next 7 days), no next step, past close, rotting.
+	 *
 	 * @param array{no_next:array<int,object>,overdue:array<int,object>,past_close:array<int,object>,rotting:array<int,object>} $hygiene
+	 * @param array<int,object> $scheduled Planned events of the next 7 days, chronological
 	 */
-	private function reminderBody(array $hygiene): string
+	private function reminderBody(array $hygiene, array $scheduled = array()): string
 	{
 		global $langs;
-		$lines = array();
-		$this->appendLines($lines, $langs->trans('CrmOverdue'), $hygiene['overdue'], true);
-		$this->appendLines($lines, $langs->trans('CrmNoNextStep'), $hygiene['no_next'], false);
-		$this->appendLines($lines, $langs->trans('CrmPastClose'), $hygiene['past_close'], false);
-		$this->appendLines($lines, $langs->trans('CrmRotting'), $hygiene['rotting'], false);
-		if (count($lines) === 0) {
-			return '';
-		}
-		return implode("\n", $lines);
+		$html = '';
+		$html .= $this->appendSection($langs->trans('CrmOverdue'), $hygiene['overdue'], 'event');
+		$html .= $this->appendSection($langs->trans('CrmActionScheduled'), $scheduled, 'event');
+		$html .= $this->appendSection($langs->trans('CrmNoNextStep'), $hygiene['no_next'], 'deal');
+		$html .= $this->appendSection($langs->trans('CrmPastClose'), $hygiene['past_close'], 'deal');
+		$html .= $this->appendSection($langs->trans('CrmRotting'), $hygiene['rotting'], 'deal');
+		return $html;
 	}
 
 	/**
-	 * @param string[]           $lines
-	 * @param array<int,object>  $rows
+	 * One HTML section, each line starting with the deal reference as a link to the deal card.
+	 *
+	 * @param array<int,object> $rows
+	 * @param string            $kind event (rows of events, deal id in fk_element) or deal (rows of deals, deal id in rowid)
 	 */
-	private function appendLines(array &$lines, string $title, array $rows, bool $isEvent): void
+	private function appendSection(string $title, array $rows, string $kind): string
 	{
 		if (count($rows) === 0) {
-			return;
+			return '';
 		}
-		$lines[] = $title.' ('.count($rows).')';
+		$base = dol_buildpath('/crm/opportunity_card.php', 2);
+		$html = '<h3>'.dol_escape_htmltag($title).' ('.count($rows).')</h3>'."\n<ul>\n";
 		$shown = 0;
 		foreach ($rows as $row) {
 			if ($shown >= 30) {
-				$lines[] = '- ...';
+				$html .= "<li>...</li>\n";
 				break;
 			}
-			if ($isEvent) {
-				$lines[] = '- '.(string) $row->ref.' | '.(string) $row->label.' | '.dol_print_date($this->db->jdate($row->datep), 'day');
+			$dealId = ($kind === 'event') ? (int) $row->fk_element : (int) $row->rowid;
+			$link = '<a href="'.dol_escape_htmltag($base.'?id='.$dealId).'">'.dol_escape_htmltag((string) $row->ref).'</a>';
+			if ($kind === 'event') {
+				$when = dol_print_date($this->db->jdate($row->datep), 'dayhour');
+				$html .= '<li>'.$link.' | '.dol_escape_htmltag((string) $row->label).' | '.dol_escape_htmltag($when)."</li>\n";
 			} else {
-				$lines[] = '- '.(string) $row->ref.' | '.(string) $row->label.' | '.(string) $row->soc_name;
+				$html .= '<li>'.$link.' | '.dol_escape_htmltag((string) $row->label).' | '.dol_escape_htmltag((string) $row->soc_name)."</li>\n";
 			}
 			$shown++;
 		}
-		$lines[] = '';
+		return $html."</ul>\n";
 	}
 
 	private function reminderAlreadyLogged(int $entity, int $ownerId, string $day): bool

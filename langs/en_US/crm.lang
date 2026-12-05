@@ -57,6 +57,7 @@ CrmWon=Won
 CrmLost=Lost
 CrmSource=Source
 CrmDescription=Description
+CrmActionScheduled=Action scheduled
 CrmNoNextStep=No next step
 CrmOverdue=Overdue
 CrmPastClose=Past expected close
